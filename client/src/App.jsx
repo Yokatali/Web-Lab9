@@ -7,6 +7,7 @@ import {
   updateBook,
   deleteBook,
 } from "./api/books.js";
+import { getAuthors } from "./api/authors.js";
 import BookFilters from "./components/BookFilters.jsx";
 import BookForm from "./components/BookForm.jsx";
 import BookList from "./components/BookList.jsx";
@@ -23,6 +24,8 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(null);
   const [statsVersion, setStatsVersion] = useState(0);
+  const [authors, setAuthors] = useState([]);
+  const [authorsError, setAuthorsError] = useState(null);
   const [editingBook, setEditingBook] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -53,6 +56,15 @@ export default function App() {
       })
       .catch((err) => setStatsError(err.message));
   }, [statsVersion]);
+
+  useEffect(() => {
+    getAuthors()
+      .then((data) => {
+        setAuthors(data);
+        setAuthorsError(null);
+      })
+      .catch((err) => setAuthorsError(err.message));
+  }, []);
 
   function handleFiltersChange(nextFilters) {
     setFilters(nextFilters);
@@ -129,15 +141,17 @@ export default function App() {
     <main className="app">
       <h1>Reading List</h1>
       <StatsPanel stats={stats} error={statsError} />
+      {authorsError && <p className="status error">{authorsError}</p>}
       {editingBook ? (
         <BookForm
           key={editingBook.id}
           initialBook={editingBook}
+          authors={authors}
           onSubmit={handleReplace}
           onCancel={() => setEditingBook(null)}
         />
       ) : (
-        <BookForm onSubmit={handleCreate} />
+        <BookForm authors={authors} onSubmit={handleCreate} />
       )}
       <BookFilters filters={filters} onChange={handleFiltersChange} />
       {actionError && <p className="status error">{actionError}</p>}

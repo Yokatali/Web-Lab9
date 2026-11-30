@@ -11,7 +11,7 @@ export default function BookItem({
       <div className="book-info">
         <strong>{book.title}</strong>
         <span>
-          {book.author}, {book.year}
+          {book.author.name}, {book.year}
         </span>
         <span className="book-meta">
           {book.genre} · {book.read ? "read" : "unread"} ·{" "}

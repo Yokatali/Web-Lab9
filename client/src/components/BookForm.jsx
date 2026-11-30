@@ -13,7 +13,7 @@ const EMPTY_VALUES = {
 function toValues(book) {
   return {
     title: book.title,
-    author: book.author,
+    author: book.author.id,
     year: String(book.year),
     genre: book.genre,
     read: book.read,
@@ -21,7 +21,7 @@ function toValues(book) {
   };
 }
 
-export default function BookForm({ initialBook, onSubmit, onCancel }) {
+export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
   const [values, setValues] = useState(
     initialBook ? toValues(initialBook) : EMPTY_VALUES,
   );
@@ -66,7 +66,14 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
         </label>
         <label>
           Author
-          <input name="author" value={values.author} onChange={handleChange} />
+          <select name="author" value={values.author} onChange={handleChange}>
+            <option value="">Choose an author</option>
+            {authors.map((author) => (
+              <option key={author.id} value={author.id}>
+                {author.name}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Year

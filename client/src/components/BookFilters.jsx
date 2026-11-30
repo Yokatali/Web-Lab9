@@ -10,7 +10,7 @@ export default function BookFilters({ filters, onChange }) {
       <input
         type="search"
         name="q"
-        placeholder="Search title or author"
+        placeholder="Search title"
         value={filters.q}
         onChange={handleChange}
       />
@@ -28,9 +28,8 @@ export default function BookFilters({ filters, onChange }) {
         <option value="false">Unread</option>
       </select>
       <select name="sort" value={filters.sort} onChange={handleChange}>
-        <option value="">Sort by id</option>
+        <option value="">Sort by date added</option>
         <option value="title">Sort by title</option>
-        <option value="author">Sort by author</option>
         <option value="year">Sort by year</option>
         <option value="rating">Sort by rating</option>
       </select>
