@@ -31,7 +31,7 @@ export default function App() {
     const controller = new AbortController();
     getBooks(filters, controller.signal)
       .then((data) => {
-        setBooks(data);
+        setBooks(data.books);
         setError(null);
         setLoading(false);
       })
