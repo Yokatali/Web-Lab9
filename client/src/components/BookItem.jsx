@@ -17,6 +17,15 @@ export default function BookItem({
           {book.genre} · {book.read ? "read" : "unread"} ·{" "}
           {book.rating === null ? "no rating" : `rating ${book.rating}/5`}
         </span>
+        {book.tags.length > 0 && (
+          <span className="tags">
+            {book.tags.map((tag) => (
+              <span key={tag} className="tag">
+                {tag}
+              </span>
+            ))}
+          </span>
+        )}
       </div>
       <div className="book-actions">
         <label>

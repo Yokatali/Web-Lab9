@@ -8,6 +8,7 @@ const EMPTY_VALUES = {
   genre: "fiction",
   read: false,
   rating: "",
+  tags: "",
 };
 
 function toValues(book) {
@@ -18,6 +19,7 @@ function toValues(book) {
     genre: book.genre,
     read: book.read,
     rating: book.rating === null ? "" : String(book.rating),
+    tags: book.tags.join(", "),
   };
 }
 
@@ -45,6 +47,10 @@ export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
         genre: values.genre,
         read: values.read,
         rating: values.rating === "" ? null : Number(values.rating),
+        tags: values.tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter((tag) => tag !== ""),
       });
       if (!initialBook) {
         setValues(EMPTY_VALUES);
@@ -104,6 +110,10 @@ export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
               </option>
             ))}
           </select>
+        </label>
+        <label>
+          Tags (comma separated)
+          <input name="tags" value={values.tags} onChange={handleChange} />
         </label>
         <label className="checkbox">
           <input
