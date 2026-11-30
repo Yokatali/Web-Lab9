@@ -12,8 +12,11 @@ import AuthorPanel from "./components/AuthorPanel.jsx";
 import BookFilters from "./components/BookFilters.jsx";
 import BookForm from "./components/BookForm.jsx";
 import BookList from "./components/BookList.jsx";
+import Pagination from "./components/Pagination.jsx";
 import StatsPanel from "./components/StatsPanel.jsx";
 import "./App.css";
+
+const PAGE_SIZE = 5;
 
 const INITIAL_FILTERS = {
   q: "",
@@ -28,6 +31,9 @@ const INITIAL_FILTERS = {
 export default function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [books, setBooks] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [listVersion, setListVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [stats, setStats] = useState(null);
@@ -41,9 +47,10 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getBooks(filters, controller.signal)
+    getBooks({ ...filters, page, limit: PAGE_SIZE }, controller.signal)
       .then((data) => {
         setBooks(data.books);
+        setTotal(data.total);
         setError(null);
         setLoading(false);
       })
@@ -55,7 +62,7 @@ export default function App() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [filters]);
+  }, [filters, page, listVersion]);
 
   useEffect(() => {
     getStats()
@@ -92,7 +99,17 @@ export default function App() {
 
   function handleFiltersChange(nextFilters) {
     setFilters(nextFilters);
+    setPage(1);
     setLoading(true);
+  }
+
+  function handlePageChange(nextPage) {
+    setPage(nextPage);
+    setLoading(true);
+  }
+
+  function reloadBooks() {
+    setListVersion((version) => version + 1);
   }
 
   function refreshStats() {
@@ -100,8 +117,8 @@ export default function App() {
   }
 
   async function handleCreate(book) {
-    const created = await createBook(book);
-    setBooks((current) => [...current, created]);
+    await createBook(book);
+    reloadBooks();
     refreshStats();
   }
 
@@ -149,7 +166,11 @@ export default function App() {
     setActionError(null);
     try {
       await deleteBook(book.id);
-      setBooks((current) => current.filter((item) => item.id !== book.id));
+      if (books.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        reloadBooks();
+      }
       if (editingBook && editingBook.id === book.id) {
         setEditingBook(null);
       }
@@ -197,6 +218,12 @@ export default function App() {
         onToggleRead={handleToggleRead}
         onRate={handleRate}
         onDelete={handleDelete}
+      />
+      <Pagination
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+        onChange={handlePageChange}
       />
     </main>
   );
