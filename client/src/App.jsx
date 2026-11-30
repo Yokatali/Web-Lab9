@@ -15,7 +15,15 @@ import BookList from "./components/BookList.jsx";
 import StatsPanel from "./components/StatsPanel.jsx";
 import "./App.css";
 
-const INITIAL_FILTERS = { q: "", genre: "", read: "", sort: "", order: "asc" };
+const INITIAL_FILTERS = {
+  q: "",
+  genre: "",
+  read: "",
+  author: "",
+  tag: "",
+  sort: "",
+  order: "asc",
+};
 
 export default function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
@@ -77,6 +85,9 @@ export default function App() {
   async function handleDeleteAuthor(author) {
     await deleteAuthor(author.id);
     setAuthors((current) => current.filter((item) => item.id !== author.id));
+    if (filters.author === author.id) {
+      handleFiltersChange({ ...filters, author: "" });
+    }
   }
 
   function handleFiltersChange(nextFilters) {
@@ -171,7 +182,11 @@ export default function App() {
       ) : (
         <BookForm authors={authors} onSubmit={handleCreate} />
       )}
-      <BookFilters filters={filters} onChange={handleFiltersChange} />
+      <BookFilters
+        filters={filters}
+        authors={authors}
+        onChange={handleFiltersChange}
+      />
       {actionError && <p className="status error">{actionError}</p>}
       <BookList
         books={books}
