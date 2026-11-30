@@ -12,6 +12,7 @@ import AuthorPanel from "./components/AuthorPanel.jsx";
 import BookFilters from "./components/BookFilters.jsx";
 import BookForm from "./components/BookForm.jsx";
 import BookList from "./components/BookList.jsx";
+import ErrorMessage from "./components/ErrorMessage.jsx";
 import Pagination from "./components/Pagination.jsx";
 import StatsPanel from "./components/StatsPanel.jsx";
 import "./App.css";
@@ -58,7 +59,7 @@ export default function App() {
         if (err.name === "AbortError") {
           return;
         }
-        setError(err.message);
+        setError(err);
         setLoading(false);
       });
     return () => controller.abort();
@@ -146,7 +147,7 @@ export default function App() {
       );
       refreshStats();
     } catch (err) {
-      setActionError(err.message);
+      setActionError(err);
     } finally {
       setBusyId(null);
     }
@@ -176,7 +177,7 @@ export default function App() {
       }
       refreshStats();
     } catch (err) {
-      setActionError(err.message);
+      setActionError(err);
     } finally {
       setBusyId(null);
     }
@@ -208,7 +209,7 @@ export default function App() {
         authors={authors}
         onChange={handleFiltersChange}
       />
-      {actionError && <p className="status error">{actionError}</p>}
+      <ErrorMessage error={actionError} className="status error" />
       <BookList
         books={books}
         loading={loading}

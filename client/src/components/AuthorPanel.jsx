@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ErrorMessage from "./ErrorMessage.jsx";
 
 const EMPTY_AUTHOR = { name: "", born: "" };
 
@@ -23,7 +24,7 @@ export default function AuthorPanel({ authors, onCreate, onDelete }) {
       });
       setValues(EMPTY_AUTHOR);
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -35,7 +36,7 @@ export default function AuthorPanel({ authors, onCreate, onDelete }) {
     try {
       await onDelete(author);
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setDeletingId(null);
     }
@@ -62,7 +63,7 @@ export default function AuthorPanel({ authors, onCreate, onDelete }) {
           {submitting ? "Saving..." : "Add author"}
         </button>
       </form>
-      {error && <p className="error">{error}</p>}
+      <ErrorMessage error={error} />
       <ul className="author-list">
         {authors.map((author) => (
           <li key={author.id}>

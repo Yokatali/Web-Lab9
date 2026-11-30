@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GENRES } from "../genres.js";
+import ErrorMessage from "./ErrorMessage.jsx";
 
 const EMPTY_VALUES = {
   title: "",
@@ -56,7 +57,7 @@ export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
         setValues(EMPTY_VALUES);
       }
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +134,7 @@ export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
           </button>
         )}
       </div>
-      {error && <p className="error">{error}</p>}
+      <ErrorMessage error={error} />
     </form>
   );
 }

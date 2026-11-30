@@ -1,4 +1,5 @@
 import BookItem from "./BookItem.jsx";
+import ErrorMessage from "./ErrorMessage.jsx";
 
 export default function BookList({
   books,
@@ -14,7 +15,7 @@ export default function BookList({
     return <p className="status">Loading books...</p>;
   }
   if (error) {
-    return <p className="status error">{error}</p>;
+    return <ErrorMessage error={error} className="status error" />;
   }
   if (books.length === 0) {
     return <p className="status">No books found.</p>;

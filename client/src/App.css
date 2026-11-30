@@ -122,3 +122,12 @@
   gap: 12px;
   margin-top: 16px;
 }
+
+.error p {
+  margin: 4px 0;
+}
+
+.error ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
