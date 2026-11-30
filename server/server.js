@@ -9,9 +9,9 @@ import {
   replaceBook,
   removeBook,
 } from "./booksStore.js";
-import { parseId, validateBook, parseListQuery } from "./validate.js";
+import { parseId, validateBook } from "./validate.js";
 import Author from "./models/Author.js";
-import Book from "./models/Book.js";
+import Book, { GENRES } from "./models/Book.js";
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
@@ -20,7 +20,12 @@ const MONGODB_URI =
 
 const app = express();
 
-app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(
+  cors({
+    origin: CLIENT_ORIGIN,
+    exposedHeaders: ["X-Total-Count", "Location"],
+  }),
+);
 app.use(express.json());
 
 function isValidId(id) {
@@ -148,47 +153,112 @@ app.delete(
   }),
 );
 
-function compareBooks(a, b, sort, order) {
-  if (sort === "rating") {
-    if (a.rating === null && b.rating === null) {
-      return 0;
-    }
+const LIST_PARAMS = [
+  "genre",
+  "read",
+  "author",
+  "tag",
+  "q",
+  "sort",
+  "order",
+  "limit",
+  "page",
+];
+const SORT_FIELDS = ["title", "year", "rating", "createdAt"];
 
-    if (a.rating === null) {
-      return 1;
-    }
-
-    if (b.rating === null) {
-      return -1;
-    }
+function parsePositiveInteger(value, min, max) {
+  if (!/^\d+$/.test(value)) {
+    return null;
   }
-
-  const difference =
-    sort === "title" || sort === "author"
-      ? a[sort].localeCompare(b[sort])
-      : a[sort] - b[sort];
-  return order === "asc" ? difference : -difference;
+  const number = Number(value);
+  return number >= min && number <= max ? number : null;
 }
 
-app.get("/api/books", async (req, res) => {
-  const result = parseListQuery(req.query);
-  if (result.error) {
-    return res.status(400).json({ error: result.error });
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function parseListQuery(query) {
+  for (const name of LIST_PARAMS) {
+    if (query[name] !== undefined && typeof query[name] !== "string") {
+      return { error: `${name} must be given only once` };
+    }
   }
-  const { genre, read, q, sort, order, limit, page } = result.value;
-  const books = await getAllBooks();
-  const filtered = books.filter(
-    (book) =>
-      (genre === null || book.genre === genre) &&
-      (read === null || book.read === read) &&
-      (q === null ||
-        book.title.toLowerCase().includes(q) ||
-        book.author.toLowerCase().includes(q)),
-  );
-  const sorted = [...filtered].sort((a, b) => compareBooks(a, b, sort, order));
-  const start = (page - 1) * limit;
-  res.status(200).json(sorted.slice(start, start + limit));
-});
+  const { genre, read, author, tag, q } = query;
+  const filter = {};
+  if (genre !== undefined) {
+    if (!GENRES.includes(genre)) {
+      return { error: `genre must be one of: ${GENRES.join(", ")}` };
+    }
+    filter.genre = genre;
+  }
+  if (read !== undefined) {
+    if (read !== "true" && read !== "false") {
+      return { error: "read must be true or false" };
+    }
+    filter.read = read === "true";
+  }
+  if (author !== undefined) {
+    if (!isValidId(author)) {
+      return { error: "author must be a valid ObjectId" };
+    }
+    filter.author = author;
+  }
+  if (tag !== undefined) {
+    const cleanTag = tag.trim().toLowerCase();
+    if (cleanTag.length < 1 || cleanTag.length > 20) {
+      return { error: "tag must be between 1 and 20 characters" };
+    }
+    filter.tags = cleanTag;
+  }
+  if (q !== undefined && q.trim() !== "") {
+    filter.title = { $regex: escapeRegex(q.trim()), $options: "i" };
+  }
+  const sort = query.sort ?? "createdAt";
+  if (!SORT_FIELDS.includes(sort)) {
+    return { error: `sort must be one of: ${SORT_FIELDS.join(", ")}` };
+  }
+  const order = query.order ?? "asc";
+  if (order !== "asc" && order !== "desc") {
+    return { error: "order must be asc or desc" };
+  }
+  const limit =
+    query.limit === undefined ? 10 : parsePositiveInteger(query.limit, 1, 50);
+  if (limit === null) {
+    return { error: "limit must be an integer from 1 to 50" };
+  }
+  const page =
+    query.page === undefined
+      ? 1
+      : parsePositiveInteger(query.page, 1, Number.MAX_SAFE_INTEGER);
+  if (page === null) {
+    return { error: "page must be a positive integer" };
+  }
+  return { value: { filter, sort, order, limit, page } };
+}
+
+app.get(
+  "/api/books",
+  withDbErrors(async (req, res) => {
+    const result = parseListQuery(req.query);
+    if (result.error) {
+      return res.status(400).json({ error: result.error });
+    }
+    const { filter, sort, order, limit, page } = result.value;
+    const direction = order === "asc" ? 1 : -1;
+    const [books, total] = await Promise.all([
+      Book.find(filter)
+        .collation({ locale: "en" })
+        .sort({ [sort]: direction, _id: direction })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate("author", "name"),
+      Book.countDocuments(filter),
+    ]);
+    res.set("X-Total-Count", String(total));
+    res.status(200).json(books);
+  }),
+);
 
 app.get("/api/books/:id", async (req, res) => {
   const id = parseId(req.params.id);
