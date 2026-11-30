@@ -10,6 +10,8 @@ import {
   removeBook,
 } from "./booksStore.js";
 import { parseId, validateBook, parseListQuery } from "./validate.js";
+import Author from "./models/Author.js";
+import Book from "./models/Book.js";
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
@@ -20,6 +22,131 @@ const app = express();
 
 app.use(cors({ origin: CLIENT_ORIGIN }));
 app.use(express.json());
+
+function isValidId(id) {
+  return mongoose.isObjectIdOrHexString(id);
+}
+
+function readBody(body) {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return null;
+  }
+  const { id, _id, createdAt, updatedAt, ...fields } = body;
+  return fields;
+}
+
+function handleDbError(err, res, next) {
+  if (err instanceof mongoose.Error.ValidationError) {
+    const details = Object.values(err.errors).map((error) =>
+      error.name === "CastError"
+        ? `${error.path} has an invalid value`
+        : error.message,
+    );
+    return res.status(400).json({ error: "Validation failed", details });
+  }
+  if (err instanceof mongoose.Error.CastError) {
+    return res.status(400).json({ error: `${err.path} has an invalid value` });
+  }
+  if (err.code === 11000) {
+    const message = err.keyPattern?.name
+      ? "An author with this name already exists"
+      : "A book with this title and author already exists";
+    return res.status(409).json({ error: message });
+  }
+  next(err);
+}
+
+function withDbErrors(handler) {
+  return async (req, res, next) => {
+    try {
+      await handler(req, res, next);
+    } catch (err) {
+      handleDbError(err, res, next);
+    }
+  };
+}
+
+app.get(
+  "/api/authors",
+  withDbErrors(async (req, res) => {
+    const authors = await Author.find().sort({ name: 1 });
+    res.status(200).json(authors);
+  }),
+);
+
+app.get(
+  "/api/authors/:id",
+  withDbErrors(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) {
+      return res.status(400).json({ error: "id must be a valid ObjectId" });
+    }
+    const author = await Author.findById(id);
+    if (!author) {
+      return res.status(404).json({ error: `Author with id ${id} not found` });
+    }
+    res.status(200).json(author);
+  }),
+);
+
+app.post(
+  "/api/authors",
+  withDbErrors(async (req, res) => {
+    const fields = readBody(req.body);
+    if (!fields) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+    const author = await new Author(fields).save();
+    res.status(201).location(`/api/authors/${author.id}`).json(author);
+  }),
+);
+
+app.patch(
+  "/api/authors/:id",
+  withDbErrors(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) {
+      return res.status(400).json({ error: "id must be a valid ObjectId" });
+    }
+    const fields = readBody(req.body);
+    if (!fields) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+    const author = await Author.findById(id);
+    if (!author) {
+      return res.status(404).json({ error: `Author with id ${id} not found` });
+    }
+    author.set(fields);
+    await author.save();
+    res.status(200).json(author);
+  }),
+);
+
+app.delete(
+  "/api/authors/:id",
+  withDbErrors(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) {
+      return res.status(400).json({ error: "id must be a valid ObjectId" });
+    }
+    const author = await Author.findById(id);
+    if (!author) {
+      return res.status(404).json({ error: `Author with id ${id} not found` });
+    }
+    const hasBooks = await Book.exists({ author: author._id });
+    if (hasBooks) {
+      return res
+        .status(409)
+        .json({ error: "This author still has books and cannot be deleted" });
+    }
+    await author.deleteOne();
+    res.status(204).end();
+  }),
+);
 
 function compareBooks(a, b, sort, order) {
   if (sort === "rating") {
@@ -211,6 +338,7 @@ app.use((err, req, res, next) => {
 
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  await Promise.all([Author.init(), Book.init()]);
   console.log("Connected to MongoDB");
 } catch (err) {
   console.error(
