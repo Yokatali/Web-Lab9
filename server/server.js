@@ -1,13 +1,7 @@
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
-import {
-  getAllBooks,
-  getBookById,
-  findDuplicate,
-  replaceBook,
-} from "./booksStore.js";
-import { parseId, validateBook } from "./validate.js";
+import { getAllBooks } from "./booksStore.js";
 import Author from "./models/Author.js";
 import Book, { GENRES } from "./models/Book.js";
 
@@ -344,68 +338,62 @@ app.get("/api/stats", async (req, res) => {
   });
 });
 
-app.put("/api/books/:id", async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) {
-    return res.status(400).json({ error: "id must be a positive integer" });
-  }
-  const result = validateBook(req.body);
-  if (result.error) {
-    return res.status(400).json({ error: result.error });
-  }
-  const existing = await getBookById(id);
-  if (!existing) {
-    return res.status(404).json({ error: `Book with id ${id} not found` });
-  }
-  const duplicate = await findDuplicate(
-    result.value.title,
-    result.value.author,
-    id,
-  );
-  if (duplicate) {
-    return res
-      .status(409)
-      .json({ error: "A book with this title and author already exists" });
-  }
-  const book = await replaceBook(id, result.value);
-  res.status(200).json(book);
-});
+app.put(
+  "/api/books/:id",
+  withDbErrors(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) {
+      return res.status(400).json({ error: "id must be a valid ObjectId" });
+    }
+    const fields = readBody(req.body);
+    if (!fields) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+    const book = await Book.findById(id);
+    if (!book) {
+      return res.status(404).json({ error: `Book with id ${id} not found` });
+    }
+    const authorError = await checkAuthor(fields.author);
+    if (authorError) {
+      return res.status(400).json({ error: authorError });
+    }
+    const { _id, ...defaults } = new Book().toObject();
+    book.overwrite({ ...defaults, ...fields });
+    await book.save();
+    await book.populate("author", "name");
+    res.status(200).json(book);
+  }),
+);
 
-app.patch("/api/books/:id", async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) {
-    return res.status(400).json({ error: "id must be a positive integer" });
-  }
-  const existing = await getBookById(id);
-  if (!existing) {
-    return res.status(404).json({ error: `Book with id ${id} not found` });
-  }
-  if (
-    typeof req.body !== "object" ||
-    req.body === null ||
-    Array.isArray(req.body)
-  ) {
-    return res
-      .status(400)
-      .json({ error: "Request body must be a JSON object" });
-  }
-  const result = validateBook({ ...existing, ...req.body });
-  if (result.error) {
-    return res.status(400).json({ error: result.error });
-  }
-  const duplicate = await findDuplicate(
-    result.value.title,
-    result.value.author,
-    id,
-  );
-  if (duplicate) {
-    return res
-      .status(409)
-      .json({ error: "A book with this title and author already exists" });
-  }
-  const book = await replaceBook(id, result.value);
-  res.status(200).json(book);
-});
+app.patch(
+  "/api/books/:id",
+  withDbErrors(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) {
+      return res.status(400).json({ error: "id must be a valid ObjectId" });
+    }
+    const fields = readBody(req.body);
+    if (!fields) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+    const book = await Book.findById(id);
+    if (!book) {
+      return res.status(404).json({ error: `Book with id ${id} not found` });
+    }
+    const authorError = await checkAuthor(fields.author);
+    if (authorError) {
+      return res.status(400).json({ error: authorError });
+    }
+    book.set(fields);
+    await book.save();
+    await book.populate("author", "name");
+    res.status(200).json(book);
+  }),
+);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Not found" });
