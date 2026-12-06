@@ -4,7 +4,9 @@ import mongoose from "mongoose";
 import Author from "./models/Author.js";
 import Book, { GENRES } from "./models/Book.js";
 import User from "./models/User.js";
+import bcrypt from "bcrypt";
 import { checkPassword, hashPassword } from "./password.js";
+import { signToken } from "./token.js";
 import { requestLogger } from "./middleware/logger.js";
 import { validateId } from "./middleware/validateId.js";
 
@@ -100,6 +102,34 @@ app.post(
     const passwordHash = await hashPassword(password);
     const user = await User.create({ email, passwordHash });
     res.status(201).location("/api/me").json(user);
+  }),
+);
+
+app.post(
+  "/api/auth/login",
+  withDbErrors(async (req, res) => {
+    const fields = readBody(req.body);
+    if (!fields) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+    const { email, password } = fields;
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res
+        .status(400)
+        .json({ error: "email and password must be strings" });
+    }
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("+passwordHash");
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      return res
+        .status(401)
+        .set("WWW-Authenticate", "Bearer")
+        .json({ error: "Invalid email or password" });
+    }
+    res.status(200).json({ token: signToken(user), user });
   }),
 );
 
