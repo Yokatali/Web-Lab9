@@ -43,7 +43,7 @@ function readBody(body) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return null;
   }
-  const { id, _id, createdAt, updatedAt, ...fields } = body;
+  const { id, _id, owner, createdAt, updatedAt, ...fields } = body;
   return fields;
 }
 
@@ -60,7 +60,7 @@ function handleDbError(err, res, next) {
     return res.status(400).json({ error: `${err.path} has an invalid value` });
   }
   if (err.code === 11000) {
-    let message = "A book with this title and author already exists";
+    let message = "You already have a book with this title and author";
     if (err.keyPattern?.email) {
       message = "An account with this email already exists";
     } else if (err.keyPattern?.name) {
@@ -134,7 +134,7 @@ app.post(
   }),
 );
 
-app.use("/api/me", requireAuth);
+app.use(["/api/me", "/api/books", "/api/stats"], requireAuth);
 
 app.get("/api/me", (req, res) => {
   res.status(200).json(req.user);
@@ -307,7 +307,8 @@ app.get(
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
-    const { filter, sort, order, limit, page } = result.value;
+    const { sort, order, limit, page } = result.value;
+    const filter = { ...result.value.filter, owner: req.user._id };
     const direction = order === "asc" ? 1 : -1;
     const [books, total] = await Promise.all([
       Book.find(filter)
@@ -338,7 +339,10 @@ app.get(
   validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    const book = await Book.findById(id).populate("author", "name");
+    const book = await Book.findOne({ _id: id, owner: req.user._id }).populate(
+      "author",
+      "name",
+    );
     if (!book) {
       return res.status(404).json({ error: `Book with id ${id} not found` });
     }
@@ -359,7 +363,7 @@ app.post(
     if (authorError) {
       return res.status(400).json({ error: authorError });
     }
-    const book = await new Book(fields).save();
+    const book = await new Book({ ...fields, owner: req.user._id }).save();
     await book.populate("author", "name");
     res.status(201).location(`/api/books/${book._id}`).json(book);
   }),
@@ -370,7 +374,7 @@ app.delete(
   validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    const book = await Book.findByIdAndDelete(id);
+    const book = await Book.findOneAndDelete({ _id: id, owner: req.user._id });
     if (!book) {
       return res.status(404).json({ error: `Book with id ${id} not found` });
     }
@@ -425,7 +429,7 @@ app.put(
         .status(400)
         .json({ error: "Request body must be a JSON object" });
     }
-    const book = await Book.findById(id);
+    const book = await Book.findOne({ _id: id, owner: req.user._id });
     if (!book) {
       return res.status(404).json({ error: `Book with id ${id} not found` });
     }
@@ -434,7 +438,7 @@ app.put(
       return res.status(400).json({ error: authorError });
     }
     const { _id, ...defaults } = new Book().toObject();
-    book.overwrite({ ...defaults, ...fields });
+    book.overwrite({ ...defaults, ...fields, owner: req.user._id });
     await book.save();
     await book.populate("author", "name");
     res.status(200).json(book);
@@ -452,7 +456,7 @@ app.patch(
         .status(400)
         .json({ error: "Request body must be a JSON object" });
     }
-    const book = await Book.findById(id);
+    const book = await Book.findOne({ _id: id, owner: req.user._id });
     if (!book) {
       return res.status(404).json({ error: `Book with id ${id} not found` });
     }
