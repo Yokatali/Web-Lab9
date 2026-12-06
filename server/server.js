@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import Author from "./models/Author.js";
 import Book, { GENRES } from "./models/Book.js";
 import { requestLogger } from "./middleware/logger.js";
+import { validateId } from "./middleware/validateId.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
@@ -82,11 +83,9 @@ app.get(
 
 app.get(
   "/api/authors/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const author = await Author.findById(id);
     if (!author) {
       return res.status(404).json({ error: `Author with id ${id} not found` });
@@ -111,11 +110,9 @@ app.post(
 
 app.patch(
   "/api/authors/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const fields = readBody(req.body);
     if (!fields) {
       return res
@@ -134,11 +131,9 @@ app.patch(
 
 app.delete(
   "/api/authors/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const author = await Author.findById(id);
     if (!author) {
       return res.status(404).json({ error: `Author with id ${id} not found` });
@@ -273,11 +268,9 @@ async function checkAuthor(authorId) {
 
 app.get(
   "/api/books/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const book = await Book.findById(id).populate("author", "name");
     if (!book) {
       return res.status(404).json({ error: `Book with id ${id} not found` });
@@ -307,11 +300,9 @@ app.post(
 
 app.delete(
   "/api/books/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const book = await Book.findByIdAndDelete(id);
     if (!book) {
       return res.status(404).json({ error: `Book with id ${id} not found` });
@@ -358,11 +349,9 @@ app.get(
 
 app.put(
   "/api/books/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const fields = readBody(req.body);
     if (!fields) {
       return res
@@ -387,11 +376,9 @@ app.put(
 
 app.patch(
   "/api/books/:id",
+  validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "id must be a valid ObjectId" });
-    }
     const fields = readBody(req.body);
     if (!fields) {
       return res
