@@ -9,6 +9,7 @@ import { checkPassword, hashPassword } from "./password.js";
 import { signToken } from "./token.js";
 import { requestLogger } from "./middleware/logger.js";
 import { validateId } from "./middleware/validateId.js";
+import { requireAuth } from "./middleware/auth.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
@@ -132,6 +133,12 @@ app.post(
     res.status(200).json({ token: signToken(user), user });
   }),
 );
+
+app.use("/api/me", requireAuth);
+
+app.get("/api/me", (req, res) => {
+  res.status(200).json(req.user);
+});
 
 app.get(
   "/api/authors",
