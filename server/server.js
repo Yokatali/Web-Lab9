@@ -9,7 +9,7 @@ import { checkPassword, hashPassword } from "./password.js";
 import { signToken } from "./token.js";
 import { requestLogger } from "./middleware/logger.js";
 import { validateId } from "./middleware/validateId.js";
-import { requireAuth } from "./middleware/auth.js";
+import { requireAuth, requireRole } from "./middleware/auth.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
@@ -134,7 +134,7 @@ app.post(
   }),
 );
 
-app.use(["/api/me", "/api/books", "/api/stats"], requireAuth);
+app.use(["/api/me", "/api/books", "/api/stats", "/api/authors"], requireAuth);
 
 app.get("/api/me", (req, res) => {
   res.status(200).json(req.user);
@@ -177,6 +177,7 @@ app.post(
 
 app.patch(
   "/api/authors/:id",
+  requireRole("admin"),
   validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
@@ -198,6 +199,7 @@ app.patch(
 
 app.delete(
   "/api/authors/:id",
+  requireRole("admin"),
   validateId,
   withDbErrors(async (req, res) => {
     const { id } = req.params;
