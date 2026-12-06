@@ -385,8 +385,10 @@ app.delete(
 app.get(
   "/api/stats",
   withDbErrors(async (req, res) => {
+    const ownBooks = { $match: { owner: req.user._id } };
     const [totals, genres] = await Promise.all([
       Book.aggregate([
+        ownBooks,
         {
           $group: {
             _id: null,
@@ -397,6 +399,7 @@ app.get(
         },
       ]),
       Book.aggregate([
+        ownBooks,
         { $group: { _id: "$genre", count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
