@@ -3,6 +3,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import Author from "./models/Author.js";
 import Book, { GENRES } from "./models/Book.js";
+import { requestLogger } from "./middleware/logger.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
@@ -19,6 +20,7 @@ const MONGODB_URI =
 
 const app = express();
 
+app.use(requestLogger);
 app.use(
   cors({
     origin: CLIENT_ORIGIN,
