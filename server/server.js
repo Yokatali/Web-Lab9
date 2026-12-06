@@ -3,6 +3,8 @@ import cors from "cors";
 import mongoose from "mongoose";
 import Author from "./models/Author.js";
 import Book, { GENRES } from "./models/Book.js";
+import User from "./models/User.js";
+import { checkPassword, hashPassword } from "./password.js";
 import { requestLogger } from "./middleware/logger.js";
 import { validateId } from "./middleware/validateId.js";
 
@@ -55,9 +57,12 @@ function handleDbError(err, res, next) {
     return res.status(400).json({ error: `${err.path} has an invalid value` });
   }
   if (err.code === 11000) {
-    const message = err.keyPattern?.name
-      ? "An author with this name already exists"
-      : "A book with this title and author already exists";
+    let message = "A book with this title and author already exists";
+    if (err.keyPattern?.email) {
+      message = "An account with this email already exists";
+    } else if (err.keyPattern?.name) {
+      message = "An author with this name already exists";
+    }
     return res.status(409).json({ error: message });
   }
   next(err);
@@ -72,6 +77,31 @@ function withDbErrors(handler) {
     }
   };
 }
+
+app.post(
+  "/api/auth/register",
+  withDbErrors(async (req, res) => {
+    const fields = readBody(req.body);
+    if (!fields) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+    const { email, password } = fields;
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res
+        .status(400)
+        .json({ error: "email and password must be strings" });
+    }
+    const passwordError = checkPassword(password);
+    if (passwordError) {
+      return res.status(400).json({ error: passwordError });
+    }
+    const passwordHash = await hashPassword(password);
+    const user = await User.create({ email, passwordHash });
+    res.status(201).location("/api/me").json(user);
+  }),
+);
 
 app.get(
   "/api/authors",
@@ -416,7 +446,7 @@ app.use((err, req, res, next) => {
 
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-  await Promise.all([Author.init(), Book.init()]);
+  await Promise.all([Author.init(), Book.init(), User.init()]);
   console.log("Connected to MongoDB");
 } catch (err) {
   console.error(
