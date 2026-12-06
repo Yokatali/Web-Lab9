@@ -24,6 +24,8 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 const MONGODB_URI =
   process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/readinglist";
 
+const DUMMY_HASH = await hashPassword("dummy-password-for-unknown-emails");
+
 const app = express();
 
 app.use(requestLogger);
@@ -124,7 +126,11 @@ app.post(
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
     }).select("+passwordHash");
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user ? user.passwordHash : DUMMY_HASH,
+    );
+    if (!user || !passwordMatches) {
       return res
         .status(401)
         .set("WWW-Authenticate", "Bearer")
