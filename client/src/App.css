@@ -190,3 +190,13 @@
   font-weight: bold;
   text-decoration: underline;
 }
+
+.author-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.author-edit input {
+  width: 140px;
+}

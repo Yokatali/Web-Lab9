@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
-import { createAuthor, deleteAuthor, getAuthors } from "../api/authors.js";
+import {
+  createAuthor,
+  deleteAuthor,
+  getAuthors,
+  updateAuthor,
+} from "../api/authors.js";
 import AuthorPanel from "../components/AuthorPanel.jsx";
 import Header from "../components/Header.jsx";
+import { useAuth } from "../useAuth.js";
 
 export default function AuthorsPage() {
+  const { user } = useAuth();
   const [authors, setAuthors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -25,6 +32,15 @@ export default function AuthorsPage() {
     );
   }
 
+  async function handleUpdate(id, changes) {
+    const updated = await updateAuthor(id, changes);
+    setAuthors((current) =>
+      current
+        .map((item) => (item.id === updated.id ? updated : item))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
   async function handleDelete(author) {
     await deleteAuthor(author.id);
     setAuthors((current) => current.filter((item) => item.id !== author.id));
@@ -37,7 +53,9 @@ export default function AuthorsPage() {
       {error && <p className="status error">{error}</p>}
       <AuthorPanel
         authors={authors}
+        isAdmin={user.role === "admin"}
         onCreate={handleCreate}
+        onUpdate={handleUpdate}
         onDelete={handleDelete}
       />
     </main>
