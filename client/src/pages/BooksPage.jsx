@@ -13,6 +13,7 @@ import BookFilters from "../components/BookFilters.jsx";
 import BookForm from "../components/BookForm.jsx";
 import BookList from "../components/BookList.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
+import Header from "../components/Header.jsx";
 import Pagination from "../components/Pagination.jsx";
 import StatsPanel from "../components/StatsPanel.jsx";
 
@@ -184,7 +185,7 @@ export default function BooksPage() {
 
   return (
     <main className="app">
-      <h1>Reading List</h1>
+      <Header />
       <StatsPanel stats={stats} error={statsError} />
       {authorsError && <p className="status error">{authorsError}</p>}
       <AuthorPanel
