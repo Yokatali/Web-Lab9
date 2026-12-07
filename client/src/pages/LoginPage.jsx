@@ -6,7 +6,7 @@ import { useAuth } from "../useAuth.js";
 const EMPTY_VALUES = { email: "", password: "" };
 
 export default function LoginPage() {
-  const { user, login, register } = useAuth();
+  const { user, login, register, sessionExpired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mode, setMode] = useState("login");
@@ -53,6 +53,11 @@ export default function LoginPage() {
       <h1>Reading List</h1>
       <section className="panel">
         <h2>{isLogin ? "Log in" : "Create an account"}</h2>
+        {sessionExpired && (
+          <p className="status error">
+            Your session has expired. Please log in again.
+          </p>
+        )}
         <form className="auth-form" noValidate onSubmit={handleSubmit}>
           <label>
             Email

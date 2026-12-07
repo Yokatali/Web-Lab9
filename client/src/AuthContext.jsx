@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as authApi from "./api/auth.js";
-import { setAuthToken } from "./api/request.js";
+import { setAuthToken, setUnauthorizedHandler } from "./api/request.js";
 import { AuthContext } from "./useAuth.js";
 
 const STORAGE_KEY = "readingListSession";
@@ -22,6 +22,17 @@ setAuthToken(initialSession ? initialSession.token : null);
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(initialSession);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthToken(null);
+      localStorage.removeItem(STORAGE_KEY);
+      setSession(null);
+      setSessionExpired(true);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   function saveSession(nextSession) {
     setAuthToken(nextSession ? nextSession.token : null);
@@ -36,6 +47,7 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     const data = await authApi.login(email, password);
     saveSession({ token: data.token, user: data.user });
+    setSessionExpired(false);
   }
 
   async function register(email, password) {
@@ -45,6 +57,7 @@ export function AuthProvider({ children }) {
 
   function logout() {
     saveSession(null);
+    setSessionExpired(false);
   }
 
   const value = {
@@ -53,6 +66,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    sessionExpired,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
