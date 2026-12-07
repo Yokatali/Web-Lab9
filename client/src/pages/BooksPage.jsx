@@ -7,8 +7,7 @@ import {
   updateBook,
   deleteBook,
 } from "../api/books.js";
-import { getAuthors, createAuthor, deleteAuthor } from "../api/authors.js";
-import AuthorPanel from "../components/AuthorPanel.jsx";
+import { getAuthors } from "../api/authors.js";
 import BookFilters from "../components/BookFilters.jsx";
 import BookForm from "../components/BookForm.jsx";
 import BookList from "../components/BookList.jsx";
@@ -82,21 +81,6 @@ export default function BooksPage() {
       })
       .catch((err) => setAuthorsError(err.message));
   }, []);
-
-  async function handleCreateAuthor(author) {
-    const created = await createAuthor(author);
-    setAuthors((current) =>
-      [...current, created].sort((a, b) => a.name.localeCompare(b.name)),
-    );
-  }
-
-  async function handleDeleteAuthor(author) {
-    await deleteAuthor(author.id);
-    setAuthors((current) => current.filter((item) => item.id !== author.id));
-    if (filters.author === author.id) {
-      handleFiltersChange({ ...filters, author: "" });
-    }
-  }
 
   function handleFiltersChange(nextFilters) {
     setFilters(nextFilters);
@@ -188,11 +172,6 @@ export default function BooksPage() {
       <Header />
       <StatsPanel stats={stats} error={statsError} />
       {authorsError && <p className="status error">{authorsError}</p>}
-      <AuthorPanel
-        authors={authors}
-        onCreate={handleCreateAuthor}
-        onDelete={handleDeleteAuthor}
-      />
       {editingBook ? (
         <BookForm
           key={editingBook.id}

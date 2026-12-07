@@ -175,3 +175,18 @@
   align-items: center;
   gap: 12px;
 }
+
+.nav {
+  display: flex;
+  gap: 16px;
+}
+
+.nav a {
+  color: #2a4a9a;
+  text-decoration: none;
+}
+
+.nav a.active {
+  font-weight: bold;
+  text-decoration: underline;
+}
