@@ -1,12 +1,17 @@
 # Reading List
 
-A full-stack Reading List application. The server is a REST API built with Node.js, Express 5 and Mongoose. The books and their authors are stored in MongoDB, which runs locally with Docker Compose, so the data survives a server restart. The client is a React application built with Vite that talks to the API through a dedicated fetch module.
+A multi-user Reading List application. Users register and log in, the API recognises them through JSON Web Tokens, every user works only with their own books, and changing or deleting authors is reserved for administrators. The server is a REST API built with Node.js, Express 5 and Mongoose, with MongoDB running in Docker Compose. Passwords are hashed with `bcrypt` and tokens are signed with `jsonwebtoken`. The client is a React application built with Vite, React Router and a Context for the session.
+
+This assignment continues in the same repository as Assignments 9 and 10. The last commit of Assignment 10 is tagged `assignment10-final`, and the commits for Assignment 11 are the ones after that tag:
+https://github.com/Yokatali/Web-Lab9/compare/assignment10-final...main
 
 ## Requirements
 
 - Node.js current LTS (tested with Node 26)
 - npm
 - Docker Desktop (for MongoDB)
+
+I used `bcrypt` (version 6), not `bcryptjs`. It installed normally on my Mac because the package ships prebuilt binaries.
 
 ## Installation and Running
 
@@ -18,12 +23,11 @@ The database, the server and the client run as three separate parts. Run the com
 docker compose up -d
 ```
 
-- `compose.yaml` defines one service, `mongo`, published only on this computer at `127.0.0.1:27017`.
-- The data is stored in the named volume `mongo-data`, so it is kept when the container is stopped or recreated.
-- `docker compose down` stops the database and keeps the data, `docker compose down -v` also deletes the volume and all data.
+- `compose.yaml` defines one service, `mongo`, published only on this computer at `127.0.0.1:27017`, with the named volume `mongo-data`.
+- `docker compose down` stops the database and keeps the data, `docker compose down -v` also deletes it.
 - To open a shell in the database: `docker compose exec mongo mongosh readinglist`.
 
-**Note about the image version:** the assignment asks for `mongo:8`. With `mongo:8` the container stopped right after starting, and `docker compose logs` showed `MongoDB cannot start: Linux kernel versions 6.19.0 through 7.0.13 have a known incompatibility with this version of MongoDB` (MongoDB issue SERVER-121912). Docker Desktop runs containers on a Linux kernel in that range. I pinned the image to `mongo:8.0.4`, which is still MongoDB 8 but an earlier build without this check, and it starts normally.
+**Note about the image version:** the image is `mongo:8.0.4` and not `mongo:8`. The newest MongoDB 8 builds stop right after starting on the Linux kernel that Docker Desktop uses (`MongoDB cannot start: Linux kernel versions 6.19.0 through 7.0.13 have a known incompatibility`, MongoDB issue SERVER-121912). `8.0.4` is still MongoDB 8 and starts normally. This was explained in Assignment 10 and has not changed.
 
 ### 2. Server
 
@@ -31,13 +35,23 @@ docker compose up -d
 cd server
 npm install
 cp .env.example .env
+```
+
+Then edit `server/.env` and set a real `JWT_SECRET` and the passwords. A strong secret can be generated with Node's `crypto` module:
+
+```bash
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(48).toString('hex'))"
+```
+
+```bash
 npm run seed
+npm run seed-admin
 npm run dev
 ```
 
-- `npm run dev` starts the server with `node --watch`, `npm start` starts it with plain `node`. Both load `.env` with `--env-file=.env`.
-- `npm run seed` empties both collections, inserts 7 authors and 8 books and disconnects. It can be run again at any time.
-- The server connects to MongoDB **before** it starts listening. If the database is not running, it prints `Could not connect to MongoDB at ...` and exits with code `1` after 5 seconds (`serverSelectionTimeoutMS`).
+- `npm run dev` starts the server with `node --watch`, `npm start` with plain `node`. Every script loads the environment file with `--env-file=.env` (no `dotenv`).
+- Before it connects to MongoDB, the server checks `JWT_SECRET`. If it is missing or shorter than 32 characters it prints `JWT_SECRET is missing or shorter than 32 characters. Set it in server/.env (see .env.example).` and exits with code `1`. The placeholder in `.env.example` is `change-me`, which is too short on purpose, so a copied example file can never start the server with a known secret.
+- If MongoDB is not running, the server prints `Could not connect to MongoDB at ...` and exits with code `1`.
 - The server listens on `http://localhost:3000` by default.
 
 | Variable | Default | Purpose |
@@ -45,8 +59,20 @@ npm run dev
 | `PORT` | `3000` | Port the server listens on |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | The only origin allowed by CORS |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017/readinglist` | MongoDB connection string |
+| `JWT_SECRET` | none, required | Secret for signing and verifying tokens, at least 32 characters |
+| `JWT_EXPIRES_IN` | `1h` | Lifetime of a token (any value `jsonwebtoken` accepts, for example `15m` or `1h`) |
+| `SEED_PASSWORD` | none, required by `npm run seed` | Password of every seeded account |
+| `ADMIN_EMAIL` | none, required by `npm run seed-admin` | Email of the administrator |
+| `ADMIN_PASSWORD` | none, required by `npm run seed-admin` | Password of the administrator |
 
-`server/.env.example` documents the three variables. `.env` is listed in `.gitignore` and is not committed.
+`server/.env.example` documents every variable with a placeholder. `.env` is listed in `.gitignore` and is never committed.
+
+### Seeding and the administrator
+
+- **`npm run seed`** empties the `books`, `authors` and `users` collections, rebuilds the indexes with `syncIndexes()` (this also drops the old `title_1_author_1` index from Assignment 10), and inserts 3 users, 7 authors and 9 books. The users are `alice@example.com` and `bob@example.com` (role `user`) and `admin@example.com` (role `admin`), all with the password from `SEED_PASSWORD`. Alice owns 5 books and Bob owns 4; both have *The Hobbit*, which shows that the same title and author are allowed for two different users. The books cover 4 genres, 6 are rated and 7 have tags. If `SEED_PASSWORD` is missing or not 8 to 72 bytes, the script exits before touching the database. It can be run again at any time and always disconnects at the end.
+- **`npm run seed-admin`** creates the administrator from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. If an account with that email already exists, it is replaced: it gets the new password hash and the role `admin`. If either variable is missing, or the password is not 8 to 72 bytes, it prints a clear message (for example `ADMIN_PASSWORD is missing. Set it in server/.env.`) and exits with code `1`. Administrator accounts are created only by these two scripts, never through the API.
+
+Both scripts hash passwords with `bcrypt` (cost 12), exactly like registration.
 
 ### 3. Client
 
@@ -57,8 +83,7 @@ cp .env.example .env
 npm run dev
 ```
 
-- The client runs on `http://localhost:5173`.
-- `.env` is not committed. `.env.example` documents the variable:
+- The client runs on `http://localhost:5173`. Open it, log in (for example `alice@example.com` with the `SEED_PASSWORD`) or create an account.
 
 | Variable | Example | Purpose |
 | --- | --- | --- |
@@ -67,38 +92,46 @@ npm run dev
 ## File Organization
 
 ```
-assignment9/                        (same repository as Assignment 9)
+assignment9/                        (same repository as Assignments 9 and 10)
 ├─ compose.yaml                     MongoDB service with a named volume
 ├─ server/
 │   ├─ models/
-│   │   ├─ Author.js                Author schema: name (unique), born, timestamps
-│   │   ├─ Book.js                  Book schema: validation, rating rule, tags, unique index
-│   │   └─ shared.js                Shared toJSON transform and year check
-│   ├─ server.js                    Express app: connection, routes, error helper, 404, error handler
-│   ├─ seed.js                      Empties the collections and inserts authors and books
+│   │   ├─ Author.js                Author schema (unchanged)
+│   │   ├─ Book.js                  Book schema with the required owner and the per-owner unique index
+│   │   ├─ User.js                  email (lower case, unique), passwordHash (select: false), role
+│   │   └─ shared.js                toJSON transform (also removes passwordHash) and year check
+│   ├─ middleware/
+│   │   ├─ auth.js                  requireAuth and requireRole
+│   │   ├─ logger.js                requestLogger
+│   │   └─ validateId.js            validateId
+│   ├─ password.js                  Password rules (8 characters, 72 bytes) and bcrypt hashing
+│   ├─ token.js                     signToken and verifyToken (HS256, pinned algorithm)
+│   ├─ server.js                    Express app: secret check, middleware, routes, 404, error handler
+│   ├─ seed.js                      Users, authors and books
+│   ├─ seed-admin.js                Creates or replaces the administrator
 │   ├─ .env.example
 │   ├─ package.json
 │   └─ package-lock.json
 ├─ client/
 │   ├─ src/
 │   │   ├─ api/
-│   │   │   ├─ request.js           Shared request helper and ApiError with details
-│   │   │   ├─ books.js             Book and statistics calls, reads X-Total-Count
-│   │   │   └─ authors.js           Author calls
+│   │   │   ├─ request.js           Shared helper: Bearer header, unauthorized handler, ApiError
+│   │   │   ├─ auth.js              login, register and getMe (GET /api/me)
+│   │   │   ├─ books.js             Book and statistics calls
+│   │   │   └─ authors.js           Author calls, including updateAuthor
 │   │   ├─ components/
-│   │   │   ├─ AuthorPanel.jsx      Add an author, list and delete authors
-│   │   │   ├─ BookFilters.jsx      Search, genre, author, tag, read, sort and order controls
-│   │   │   ├─ BookForm.jsx         Add (POST) and edit (PUT) form with author select and tags
-│   │   │   ├─ BookItem.jsx         One book with tags, read toggle, rating, edit and delete
-│   │   │   ├─ BookList.jsx         Loading, error and empty states and the list
-│   │   │   ├─ ErrorMessage.jsx     Server message with the validation details
-│   │   │   ├─ Pagination.jsx       Previous, next and current page
-│   │   │   └─ StatsPanel.jsx       Statistics from GET /api/stats
-│   │   ├─ genres.js
-│   │   ├─ App.jsx                  State and the handlers that call the API modules
-│   │   ├─ App.css
-│   │   ├─ index.css
-│   │   └─ main.jsx
+│   │   │   ├─ Header.jsx           Navigation, signed-in email and role, log out
+│   │   │   ├─ AuthorPanel.jsx      Add authors; edit and delete only for admins
+│   │   │   └─ ...                  Book form, list, filters, pagination, statistics, errors
+│   │   ├─ pages/
+│   │   │   ├─ LoginPage.jsx        Log in and register with a mode toggle
+│   │   │   ├─ BooksPage.jsx        Statistics, book form, filters and the book list
+│   │   │   └─ AuthorsPage.jsx      Author list
+│   │   ├─ AuthContext.jsx          AuthProvider: session in localStorage, login, register, logout
+│   │   ├─ useAuth.js               The context object and the useAuth hook
+│   │   ├─ ProtectedRoute.jsx       Redirects to /login and remembers the requested page
+│   │   ├─ App.jsx                  Routes
+│   │   └─ main.jsx                 BrowserRouter and AuthProvider
 │   ├─ .env.example
 │   ├─ index.html
 │   └─ package.json
@@ -106,37 +139,81 @@ assignment9/                        (same repository as Assignment 9)
 └─ README.md
 ```
 
-`booksStore.js` and `validate.js` from Assignment 9 were removed in their own commit; the models and routes do their work now.
+`useAuth` is in its own file because the React Fast Refresh lint rule does not allow a `.jsx` file to export both a component and a hook.
+
+## Middleware Order
+
+The order in `server.js`, from top to bottom:
+
+| # | Middleware | Why it is here |
+| --- | --- | --- |
+| 1 | `requestLogger` | First, so it measures every request, including preflights, malformed JSON and `401` answers. It logs on `finish`, when the status code is known. |
+| 2 | `cors(...)` | Before anything that can answer, so the browser's `OPTIONS` preflight is answered without a token and every response, including errors, has `Access-Control-Allow-Origin`. |
+| 3 | `express.json()` | The routes need `req.body`; a malformed body becomes a `400` through the error handler. |
+| 4 | `POST /api/auth/register`, `POST /api/auth/login` | Public routes, registered before the authentication line. |
+| 5 | `app.use(["/api/me", "/api/books", "/api/stats", "/api/authors"], requireAuth)` | Path prefixes, so every route under them (also one added later) needs a token. Routes are registered after this line. |
+| 6 | `requireRole("admin")` on `PATCH` and `DELETE /api/authors/:id` | After `requireAuth` because it reads `req.user.role`, and before `validateId`, so a normal user always gets `403` and learns nothing about ids. |
+| 7 | `validateId` on every route with `:id` | Answers `400` for a malformed id before the database is used. On book routes it runs after `requireAuth`, so a request without a token gets `401`, not `400`. |
+| 8 | `404` fallback for `/api` | After all routes; unknown paths answer `{ "error": "Not found" }`. It is not behind `requireAuth`, so `/api/nothing` is `404` even without a token. |
+| 9 | Error handler (four parameters) | Last. Malformed JSON becomes `400`, everything else `500` with a generic message. |
+
+The logger prints one line per request, for example `POST /api/auth/login 401 199.6 ms`. It never prints a body or the `Authorization` header, so passwords and tokens never reach the log.
 
 ## API
 
+Every error response is JSON: `{ "error": "message" }`, and a validation failure also has `"details"`. A `401` always has the header `WWW-Authenticate: Bearer` and a generic message.
+
+### Authentication
+
+| Method and path | Access | Success | Errors |
+| --- | --- | --- | --- |
+| `POST /api/auth/register` | Public | `201` with the user (no hash) | `400`, `409` |
+| `POST /api/auth/login` | Public | `200` with `{ "token", "user" }` | `400`, `401` |
+| `GET /api/me` | Authenticated | `200` with the user | `401` |
+
+- `email` and `password` must be strings. The password must be at least 8 characters and at most 72 bytes. The email is trimmed, stored in lower case and must look like an email.
+- `role` and any other extra field in the body are ignored; registration always creates a `user`.
+- A duplicate email is a `409` that comes from the unique index (error code `11000`), not from a search before the insert.
+- An unknown email and a wrong password give exactly the same `401` (`Invalid email or password`).
+- The token is signed with HS256. Its payload is only `sub` (the user id) and `role`, plus the standard `iat` and `exp` that `jsonwebtoken` adds. It expires after `JWT_EXPIRES_IN`.
+
+### Books and statistics
+
+All routes need a token, and every query includes `owner: req.user._id`.
+
+| Method and path | Success | Errors |
+| --- | --- | --- |
+| `GET /api/books` | `200`, only the caller's books, total in `X-Total-Count` | `400`, `401` |
+| `GET /api/books/:id` | `200` | `400`, `401`, `404` |
+| `POST /api/books` | `201`, the owner is the caller | `400`, `401`, `409` |
+| `PUT /api/books/:id` | `200` | `400`, `401`, `404`, `409` |
+| `PATCH /api/books/:id` | `200` | `400`, `401`, `404`, `409` |
+| `DELETE /api/books/:id` | `204` | `400`, `401`, `404` |
+| `GET /api/stats` | `200`, computed only from the caller's books | `401` |
+
+- A book of another user answers the same `404` as a book that does not exist.
+- An `owner` in the body is removed before the book is created or changed, and the server always sets it from the token's user, so it cannot be changed with `PUT` or `PATCH`.
+- The unique index is `{ owner: 1, title: 1, author: 1 }` with a case-insensitive collation, so two users may have the same book, but one user cannot have it twice.
+- The query options of `GET /api/books` (`genre`, `read`, `author`, `tag`, `q`, `sort`, `order`, `limit`, `page`) are unchanged from Assignment 10.
+
 ### Authors
 
-| Method and path | Success | Errors |
-| --- | --- | --- |
-| `GET /api/authors` | `200`, sorted by name | |
-| `GET /api/authors/:id` | `200` | `400`, `404` |
-| `POST /api/authors` | `201` with `Location` header | `400`, `409` |
-| `PATCH /api/authors/:id` | `200` | `400`, `404`, `409` |
-| `DELETE /api/authors/:id` | `204` | `400`, `404`, `409` when the author still has books |
+| Method and path | Access | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /api/authors` | Authenticated | `200` | `401` |
+| `GET /api/authors/:id` | Authenticated | `200` | `400`, `401`, `404` |
+| `POST /api/authors` | Authenticated | `201` | `400`, `401`, `409` |
+| `PATCH /api/authors/:id` | Admin only | `200` | `400`, `401`, `403`, `404`, `409` |
+| `DELETE /api/authors/:id` | Admin only | `204` | `400`, `401`, `403`, `404`, `409` when the author still has books of any user |
 
-### Books
+## Client
 
-| Method and path | Success | Errors |
-| --- | --- | --- |
-| `GET /api/books` | `200`, total in `X-Total-Count` | `400` |
-| `GET /api/books/:id` | `200`, author populated | `400`, `404` |
-| `POST /api/books` | `201` with `Location` header | `400`, `409` |
-| `PUT /api/books/:id` | `200` | `400`, `404`, `409` |
-| `PATCH /api/books/:id` | `200` | `400`, `404`, `409` |
-| `DELETE /api/books/:id` | `204` with no body | `400`, `404` |
-| `GET /api/stats` | `200` | |
-
-Query options for `GET /api/books`: `genre`, `read` (`true` or `false`), `author` (an author id), `tag`, `q` (case-insensitive text in the title, escaped before it is used in a regular expression), `sort` (`title`, `year`, `rating` or `createdAt`, default `createdAt`), `order` (`asc` or `desc`), `limit` (1 to 50, default 10) and `page` (default 1). A repeated or invalid parameter is a `400`. The page and the count for the same filter run together with `Promise.all`, and the count is sent in the `X-Total-Count` header (it is also listed in `exposedHeaders` so the browser lets the client read it).
-
-**Books without a rating when sorting by `rating`:** they appear **first** with `order=asc` and **last** with `order=desc`. MongoDB sorts values of different types in a fixed order, and `null` is smaller than any number. So in ascending order the books with `rating: null` come before the rated books, and the descending order simply reverses this. I kept MongoDB's behaviour instead of adding a special rule, and the evidence below shows both directions.
-
-Every error response has the shape `{ "error": "message" }`. A validation failure also has `"details"` with one message per failing field. Any unknown path under `/api` answers `404` with `{ "error": "Not found" }`, and malformed JSON answers `400` with a JSON error.
+- **Session:** `AuthContext.jsx` keeps `{ token, user }` in `localStorage` under one key, and nothing else. The session is read when the module is loaded and the token is given to the request helper right away, so it is available before the first request of a reloaded page (the effects of the pages run before the effects of the provider, so a `useEffect` would be too late).
+- **Request helper:** `src/api/request.js` adds `Authorization: Bearer <token>` when there is a token. When the API answers `401` for a request that carried a token, it calls the registered unauthorized handler. The handler clears the session and sets `sessionExpired`; `ProtectedRoute` then sends the user to `/login`, which shows "Your session has expired. Please log in again." A `401` from the login form itself sends no token, so it only shows the server's message.
+- **Routing:** `/login` is public, `/` (books) and `/authors` are wrapped in `ProtectedRoute`. A visitor without a session is redirected to `/login` with the requested location in the router state, and after a successful login the page sends them back there.
+- **Login page:** one form with a mode toggle for log in and register. It shows the server's error messages and disables the submit button while the request is running. The form uses `noValidate`, so the server's messages are shown instead of the browser's.
+- **Roles:** the header shows the email and the role. Only an administrator sees the Edit and Delete buttons of authors. This only mirrors the server's rule; if a normal user sent the request anyway, the server's `403` message would be shown by the same error component.
+- The screen changes only after the server confirms a change, and user text is always rendered as text by React, never as HTML.
 
 ## Testing Evidence
 
