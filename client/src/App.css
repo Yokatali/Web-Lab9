@@ -131,3 +131,28 @@
   margin: 4px 0;
   padding-left: 20px;
 }
+
+.auth-page {
+  max-width: 420px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #2a4a9a;
+  text-decoration: underline;
+  cursor: pointer;
+}
