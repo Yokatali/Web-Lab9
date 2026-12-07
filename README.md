@@ -217,159 +217,274 @@ All routes need a token, and every query includes `owner: req.user._id`.
 
 ## Testing Evidence
 
-The evidence was collected after `npm run seed`. For this run I started a second copy of the server with `PORT=3001`, so my development server on port 3000 could keep running. Items 1 and 13 (statistics before and after a change) come from a second run on the default port 3000, also right after `npm run seed`. The ids, dates and the `Location` value are the real ones from these runs.
+The output below was collected with `curl --include` against a second server started on port `3001` (`PORT=3001 node --env-file=.env server.js`) right after `npm run seed`, so my development server on port `3000` could keep running. Long tokens in the commands are replaced by variable names; the responses are copied as they were printed.
 
-### 1. `GET /api/stats` before a change
+### 1. `201` for a registration, with no hash in the response
 
-```
-$ curl --include http://localhost:3000/api/stats
-
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-Content-Type: application/json; charset=utf-8
-Content-Length: 111
-ETag: W/"6f-o0BaPFFGzr831TMYft34xLN3mv0"
-Date: Mon, 30 Nov 2026 19:20:13 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"total":8,"read":6,"unread":2,"averageRating":4.5,"byGenre":{"fantasy":2,"fiction":3,"history":1,"science":2}}
-```
-
-### 2. `200` list with four query parameters combined, with `X-Total-Count`
-
-Fiction books that are read, newest first, two per page. `X-Total-Count: 3` is the number of matching books before paging, while the body has only two.
+The body has `email`, `role`, the timestamps and `id`. There is no `passwordHash` and no `password`.
 
 ```
-$ curl --include 'http://localhost:3001/api/books?genre=fiction&read=true&sort=year&order=desc&limit=2'
-
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-X-Total-Count: 3
-Content-Type: application/json; charset=utf-8
-Content-Length: 556
-ETag: W/"22c-i98xxvA31ZinJg8ZCrWWpcpQdOA"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-[{"title":"To Kill a Mockingbird","author":{"name":"Harper Lee","id":"6b0dcba5c5d09d8b87363749"},"year":1960,"genre":"fiction","read":true,"rating":5,"tags":["classic"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b87363752"},{"title":"1984","author":{"name":"George Orwell","id":"6b0dcba5c5d09d8b87363745"},"year":1949,"genre":"fiction","read":true,"rating":5,"tags":["classic","dystopia"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374d"}]
-```
-
-### 3. `200` for one book with the populated author
-
-`author` is returned as `{ "name", "id" }` instead of the ObjectId that is stored in the database.
-
-```
-$ curl --include http://localhost:3001/api/books/6b0dcba5c5d09d8b8736374b
-
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-Content-Type: application/json; charset=utf-8
-Content-Length: 283
-ETag: W/"11b-R8ugvzgWRtBpqplImqShjtPTbRM"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"title":"The Hobbit","author":{"name":"J.R.R. Tolkien","id":"6b0dcba5c5d09d8b87363744"},"year":1937,"genre":"fantasy","read":true,"rating":5,"tags":["classic","adventure"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374b"}
-```
-
-### 4. `201` for a new book with the `Location` header
-
-The tags `" Myth "` and `"CLASSIC"` were trimmed and lower-cased by the schema, and the omitted fields got their defaults.
-
-```
-$ curl --include -X POST http://localhost:3001/api/books -H 'Content-Type: application/json' -d '{"title":"The Silmarillion","author":"6b0dcba5c5d09d8b87363744","year":1977,"genre":"fantasy","tags":[" Myth ","CLASSIC"]}'
-
+$ curl --include -X POST http://localhost:3001/api/auth/register -H "Content-Type: application/json" -d '{"email":"carol@example.com","password":"carol-secret-1"}'
 HTTP/1.1 201 Created
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
-Location: /api/books/6b0dcba71b77a99ff75cb287
+Location: /api/me
 Content-Type: application/json; charset=utf-8
-Content-Length: 288
-ETag: W/"120-WHt2RQwZb1v7OGVf3syjdsjWLPc"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 153
+ETag: W/"99-jPCYzPFGUj30QQnBsWlTtT5TsR8"
+Date: Mon, 07 Dec 2026 15:33:10 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"title":"The Silmarillion","author":{"name":"J.R.R. Tolkien","id":"6b0dcba5c5d09d8b87363744"},"year":1977,"genre":"fantasy","read":false,"rating":null,"tags":["myth","classic"],"createdAt":"2026-11-30T19:16:55.642Z","updatedAt":"2026-11-30T19:16:55.642Z","id":"6b0dcba71b77a99ff75cb287"}
+{"email":"carol@example.com","role":"user","createdAt":"2026-12-07T15:33:10.488Z","updatedAt":"2026-12-07T15:33:10.488Z","id":"6b16d1b67157b275f74ad48f"}
 ```
 
-### 5. `400` for an invalid body with `details`
+### 2. `201` for a registration with `"role": "admin"`, which still creates a normal user
 
-One message per failing field.
+The extra `role` field is ignored: the response says `"role":"user"`.
 
 ```
-$ curl --include -X POST http://localhost:3001/api/books -H 'Content-Type: application/json' -d '{"title":"","author":"6b0dcba5c5d09d8b87363744","year":3000,"genre":"poetry","tags":["a","b","c","d","e","f"]}'
+$ curl --include -X POST http://localhost:3001/api/auth/register -H "Content-Type: application/json" -d '{"email":"dave@example.com","password":"dave-secret-1","role":"admin"}'
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Location: /api/me
+Content-Type: application/json; charset=utf-8
+Content-Length: 152
+ETag: W/"98-NbZoWwdYwziBiVf5etE147yykmg"
+Date: Mon, 07 Dec 2026 15:33:10 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
 
+{"email":"dave@example.com","role":"user","createdAt":"2026-12-07T15:33:10.700Z","updatedAt":"2026-12-07T15:33:10.700Z","id":"6b16d1b67157b275f74ad490"}
+```
+
+### 3. `409` for a duplicate email
+
+`Carol@Example.com` is stored as `carol@example.com`, so it hits the unique index on `email` (error code `11000`).
+
+```
+$ curl --include -X POST http://localhost:3001/api/auth/register -H "Content-Type: application/json" -d '{"email":"Carol@Example.com","password":"another-pass-1"}'
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 53
+ETag: W/"35-NOQPYJ3cv7c3StACFp1g1xDrMhw"
+Date: Mon, 07 Dec 2026 15:33:10 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"An account with this email already exists"}
+```
+
+### 4. `400` for an invalid email
+
+```
+$ curl --include -X POST http://localhost:3001/api/auth/register -H "Content-Type: application/json" -d '{"email":"not-an-email","password":"carol-secret-1"}'
 HTTP/1.1 400 Bad Request
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 227
-ETag: W/"e3-nNocpH0f82rd+1tEv6O+j/HOHEA"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 79
+ETag: W/"4f-eZqF39T4o8KHu4Lh3r8Zw1nvHKw"
+Date: Mon, 07 Dec 2026 15:33:11 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"error":"Validation failed","details":["title is required","year must be a whole year that is not in the future","genre must be one of: fiction, non-fiction, science, history, fantasy, other","a book can have at most 5 tags"]}
+{"error":"Validation failed","details":["email must be a valid email address"]}
 ```
 
-### 6. `400` for a `rating` on a book that is not read
+### 5. `400` for a too-short password
 
 ```
-$ curl --include -X POST http://localhost:3001/api/books -H 'Content-Type: application/json' -d '{"title":"Burmese Days","author":"6b0dcba5c5d09d8b87363745","year":1934,"genre":"fiction","read":false,"rating":4}'
-
+$ curl --include -X POST http://localhost:3001/api/auth/register -H "Content-Type: application/json" -d '{"email":"erin@example.com","password":"short"}'
 HTTP/1.1 400 Bad Request
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 84
-ETag: W/"54-dmkuE/jrwkkwh58WNLgzObdOStE"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 50
+ETag: W/"32-y9k1mIJNpTXmeqLFYmQC47P58VE"
+Date: Mon, 07 Dec 2026 15:33:11 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"error":"Validation failed","details":["rating is allowed only when read is true"]}
+{"error":"password must be at least 8 characters"}
 ```
 
-### 7. `400` for a malformed id and `404` for a well-formed id that does not exist
+### 6. `200` for a login
+
+In the commands below, `$ALICE`, `$BOB` and `$ADMIN` are the tokens returned by this route for the three seeded users. The token header and payload, decoded from base64url:
 
 ```
-$ curl --include http://localhost:3001/api/books/12345
+{"alg":"HS256","typ":"JWT"}
+{"sub":"6b16d1b32a258dfa164d716f","role":"user","iat":1796657591,"exp":1796661191}
+```
 
-HTTP/1.1 400 Bad Request
+The payload has only `sub`, `role` and the standard `iat` and `exp` (one hour later). There is no email and no hash.
+
+```
+$ curl --include -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"email":"alice@example.com","password":"ReadingList2026"}'
+HTTP/1.1 200 OK
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 39
-ETag: W/"27-SHUYEHc5ce2PyPGerjZ9lFeqHN0"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 364
+ETag: W/"16c-HH/ufIOIMqKNy+Sjq7XJgqGbc6s"
+Date: Mon, 07 Dec 2026 15:33:11 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"error":"id must be a valid ObjectId"}
+{"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZDFiMzJhMjU4ZGZhMTY0ZDcxNmYiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY1NzU5MSwiZXhwIjoxNzk2NjYxMTkxfQ.WTQBi7-1YnMbPQo4GvLlsvKCEkqqY_mo5ABLVZ4_wvk","user":{"email":"alice@example.com","role":"user","createdAt":"2026-12-07T15:33:07.220Z","updatedAt":"2026-12-07T15:33:07.220Z","id":"6b16d1b32a258dfa164d716f"}}
+```
 
-$ curl --include http://localhost:3001/api/books/64b7f0c2a1b2c3d4e5f60718
+### 7. `401` for a wrong password and for an unknown email
 
+The two responses are identical: same status, same `WWW-Authenticate: Bearer` header, same body. Section "Login messages" below also compares their timing.
+
+```
+$ curl --include -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"email":"alice@example.com","password":"wrong-password"}'
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-3YG4LRpklFolV4uVOnUIRm2hZA0"
+Date: Mon, 07 Dec 2026 15:33:11 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid email or password"}
+```
+
+```
+$ curl --include -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/json" -d '{"email":"nobody@example.com","password":"wrong-password"}'
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-3YG4LRpklFolV4uVOnUIRm2hZA0"
+Date: Mon, 07 Dec 2026 15:33:11 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid email or password"}
+```
+
+### 8. `200` for `GET /api/me`
+
+```
+$ curl --include http://localhost:3001/api/me -H "Authorization: Bearer $ALICE"
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 153
+ETag: W/"99-A4jPc5ZL/bmzzF4Wx80ohh9/uS4"
+Date: Mon, 07 Dec 2026 15:33:12 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"alice@example.com","role":"user","createdAt":"2026-12-07T15:33:07.220Z","updatedAt":"2026-12-07T15:33:07.220Z","id":"6b16d1b32a258dfa164d716f"}
+```
+
+### 9. `401` for `GET /api/me` without a token
+
+```
+$ curl --include http://localhost:3001/api/me
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 15:33:12 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+```
+
+### 10. `401` for a tampered token
+
+**How I produced it:** I took Alice's token, decoded the middle part (the payload) from base64url, changed `"role":"user"` to `"role":"admin"`, encoded it again and put it back between the unchanged header and the unchanged signature. The tampered payload was:
+
+```
+{"sub":"6b16d1b32a258dfa164d716f","role":"admin","iat":1796657591,"exp":1796661191}
+```
+
+The signature was made for the original payload, so `jwt.verify` throws `JsonWebTokenError: invalid signature` and the API answers `401`.
+
+```
+$ curl --include http://localhost:3001/api/me -H "Authorization: Bearer $TAMPERED"
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 15:33:12 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+```
+
+### 11. `401` for an expired token
+
+**How I produced it:** I called the server's own `signToken` function from `token.js` with `JWT_EXPIRES_IN=1s` for Alice's id, waited two seconds and sent the token. Its payload was `{"sub":"6b16d1b32a258dfa164d716f","role":"user","iat":1796657592,"exp":1796657593}` (`exp` is one second after `iat`), so `jwt.verify` throws `TokenExpiredError` and the API answers `401`.
+
+```
+$ curl --include http://localhost:3001/api/me -H "Authorization: Bearer $EXPIRED"
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+```
+
+### 12. `404` for a book owned by another user
+
+*Sapiens* belongs to Bob. Alice gets `404` with the same message as for an id that does not exist; Bob gets `200` for the same id, so the book really exists.
+
+```
+$ curl --include http://localhost:3001/api/books/6b16d1b32a258dfa164d717e -H "Authorization: Bearer $ALICE"
 HTTP/1.1 404 Not Found
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
@@ -377,61 +492,92 @@ Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
 Content-Length: 59
-ETag: W/"3b-dKUpbWlMVk+L26OhQAfzU/O5+Bs"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+ETag: W/"3b-8Gbng6PbaBQ3ASBEuguy4i9Tch4"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"error":"Book with id 64b7f0c2a1b2c3d4e5f60718 not found"}
+{"error":"Book with id 6b16d1b32a258dfa164d717e not found"}
 ```
 
-### 8. `400` for a book with an author id that does not exist
-
 ```
-$ curl --include -X POST http://localhost:3001/api/books -H 'Content-Type: application/json' -d '{"title":"Ghost Book","author":"64b7f0c2a1b2c3d4e5f60718","year":2000}'
-
-HTTP/1.1 400 Bad Request
+$ curl --include http://localhost:3001/api/books/6b16d1b32a258dfa164d717e -H "Authorization: Bearer $BOB"
+HTTP/1.1 200 OK
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 55
-ETag: W/"37-yWsbHReosiObF/5viKM7NA7QlCU"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 297
+ETag: W/"129-jiviN2fP1NjPJi4U3qrU2TwlNSk"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"error":"author must be the id of an existing author"}
+{"owner":"6b16d1b32a258dfa164d7170","title":"Sapiens","author":{"name":"Yuval Noah Harari","id":"6b16d1b32a258dfa164d7175"},"year":2011,"genre":"history","read":true,"rating":4,"tags":[],"createdAt":"2026-12-07T15:33:07.227Z","updatedAt":"2026-12-07T15:33:07.227Z","id":"6b16d1b32a258dfa164d717e"}
 ```
 
-### 9. `409` for a duplicate book
+### 13. A book created with an `owner` in the body
 
-`the HOBBIT` by the same author is rejected by the unique index on `title` and `author`, because the index uses a case-insensitive collation.
+The body sends Bob's id as `owner`, but the response shows Alice's id (`6b16d1b32a258dfa164d716f`), because the server removes `owner` from the body and always sets it from the authenticated user.
 
 ```
-$ curl --include -X POST http://localhost:3001/api/books -H 'Content-Type: application/json' -d '{"title":"the HOBBIT","author":"6b0dcba5c5d09d8b87363744","year":1937,"genre":"fantasy"}'
+$ curl --include -X POST http://localhost:3001/api/books -H "Authorization: Bearer $ALICE" -H "Content-Type: application/json" -d '{"title":"The Silmarillion","author":"6b16d1b32a258dfa164d7172","year":1977,"genre":"fantasy","owner":"6b16d1b32a258dfa164d7170"}'
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Location: /api/books/6b16d1bb7157b275f74ad493
+Content-Type: application/json; charset=utf-8
+Content-Length: 307
+ETag: W/"133-KdurxOyzbehVSU5qdlaYn5FlzRk"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
 
-HTTP/1.1 409 Conflict
+{"owner":"6b16d1b32a258dfa164d716f","title":"The Silmarillion","author":{"name":"J.R.R. Tolkien","id":"6b16d1b32a258dfa164d7172"},"year":1977,"genre":"fantasy","read":false,"rating":null,"tags":[],"createdAt":"2026-12-07T15:33:15.281Z","updatedAt":"2026-12-07T15:33:15.281Z","id":"6b16d1bb7157b275f74ad493"}
+```
+
+### 14. `403` for a normal user deleting an author
+
+Patrick Rothfuss has no books, but Alice is a `user`, so `requireRole("admin")` answers `403`.
+
+```
+$ curl --include -X DELETE http://localhost:3001/api/authors/6b16d1b32a258dfa164d7178 -H "Authorization: Bearer $ALICE"
+HTTP/1.1 403 Forbidden
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 60
-ETag: W/"3c-YJy0XpDp5agPe/8cl8QkvyagI8A"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 49
+ETag: W/"31-tOIbbMEhPTFcjU/BM6gto+l5irk"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"error":"A book with this title and author already exists"}
+{"error":"You do not have permission to do this"}
 ```
 
-### 10. `409` for deleting an author who still has books
+### 15. The administrator deletes authors: `204` and `409`
+
+The administrator can delete Patrick Rothfuss (`204`). Deleting J.R.R. Tolkien is a `409`, because he still has books. The administrator owns no books; the books belong to Alice and Bob, and the check counts books of any user.
 
 ```
-$ curl --include -X DELETE http://localhost:3001/api/authors/6b0dcba5c5d09d8b87363744
+$ curl --include -X DELETE http://localhost:3001/api/authors/6b16d1b32a258dfa164d7178 -H "Authorization: Bearer $ADMIN"
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Date: Mon, 07 Dec 2026 15:33:15 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
 
+```
+$ curl --include -X DELETE http://localhost:3001/api/authors/6b16d1b32a258dfa164d7172 -H "Authorization: Bearer $ADMIN"
 HTTP/1.1 409 Conflict
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
@@ -440,280 +586,176 @@ Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
 Content-Length: 61
 ETag: W/"3d-rZQ+fb3PQfUYqBuRY6B3xhCwdq0"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Date: Mon, 07 Dec 2026 15:33:15 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
 {"error":"This author still has books and cannot be deleted"}
 ```
 
-### 11. `PATCH` that changes `read` and `rating` together
+### 16. `GET /api/stats` for two different users
+
+Alice has 6 books here (the 5 seeded ones and *The Silmarillion* from evidence 13), Bob has 4. Every number is computed only from the caller's own books.
 
 ```
-$ curl --include -X PATCH http://localhost:3001/api/books/6b0dcba71b77a99ff75cb287 -H 'Content-Type: application/json' -d '{"read":true,"rating":4}'
-
+$ curl --include http://localhost:3001/api/stats -H "Authorization: Bearer $ALICE"
 HTTP/1.1 200 OK
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 284
-ETag: W/"11c-3Vwha8wOmYlQ432c4mZkodRdIoc"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
+Content-Length: 87
+ETag: W/"57-+Fcsdg83E/x20D+oaaC/Nb/Ce3k"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"title":"The Silmarillion","author":{"name":"J.R.R. Tolkien","id":"6b0dcba5c5d09d8b87363744"},"year":1977,"genre":"fantasy","read":true,"rating":4,"tags":["myth","classic"],"createdAt":"2026-11-30T19:16:55.642Z","updatedAt":"2026-11-30T19:16:55.758Z","id":"6b0dcba71b77a99ff75cb287"}
+{"total":6,"read":4,"unread":2,"averageRating":4.8,"byGenre":{"fantasy":3,"fiction":3}}
 ```
 
-### 12. `204` for a delete, followed by `404` for the same delete repeated
-
 ```
-$ curl --include -X DELETE http://localhost:3001/api/books/6b0dcba71b77a99ff75cb287
-
-HTTP/1.1 204 No Content
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-$ curl --include -X DELETE http://localhost:3001/api/books/6b0dcba71b77a99ff75cb287
-
-HTTP/1.1 404 Not Found
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-Content-Type: application/json; charset=utf-8
-Content-Length: 59
-ETag: W/"3b-DpOUYN3WPjQe8Ea0bgEByXVFTmM"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Book with id 6b0dcba71b77a99ff75cb287 not found"}
-```
-
-### 13. `GET /api/stats` after a change
-
-After marking *Cosmos* as read with rating 3, `read` went from 6 to 7 and `averageRating` from 4.5 to 4.3, computed again from the database.
-
-```
-$ curl --include -X PATCH http://localhost:3000/api/books/6b0dcc6bd7c535c33f11bf8e -H 'Content-Type: application/json' -d '{"read":true,"rating":3}'
-
+$ curl --include http://localhost:3001/api/stats -H "Authorization: Bearer $BOB"
 HTTP/1.1 200 OK
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 271
-ETag: W/"10f-L5tmlothxXEuv/zTc8msmYcfjaY"
-Date: Mon, 30 Nov 2026 19:20:13 GMT
+Content-Length: 97
+ETag: W/"61-pvy7wWnSCxHYYI+TKRGVTnfcwE8"
+Date: Mon, 07 Dec 2026 15:33:15 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"title":"Cosmos","author":{"name":"Carl Sagan","id":"6b0dcc6bd7c535c33f11bf85"},"year":1980,"genre":"science","read":true,"rating":3,"tags":["space","physics"],"createdAt":"2026-11-30T19:20:11.635Z","updatedAt":"2026-11-30T19:20:13.762Z","id":"6b0dcc6bd7c535c33f11bf8e"}
+{"total":4,"read":2,"unread":2,"averageRating":4,"byGenre":{"fantasy":1,"history":1,"science":2}}
+```
 
-$ curl --include http://localhost:3000/api/stats
+### 17. `500` when the database fails during authentication
 
-HTTP/1.1 200 OK
+I stopped MongoDB with `docker compose stop mongo` and sent a valid token. `requireAuth` could not load the user, and it passed the error on with `next(err)`, so the error handler answered `500`, not `401`. The server log shows `MongoServerSelectionError` and `GET /api/me 500 5008.5 ms`. After the test I started MongoDB again with `docker compose start mongo`.
+
+```
+$ curl --include -m 40 http://localhost:3001/api/me -H "Authorization: Bearer $ALICE"
+HTTP/1.1 500 Internal Server Error
 X-Powered-By: Express
 Access-Control-Allow-Origin: http://localhost:5173
 Vary: Origin
 Access-Control-Expose-Headers: X-Total-Count,Location
 Content-Type: application/json; charset=utf-8
-Content-Length: 111
-ETag: W/"6f-RbpBC5RW9S1fQp3WktbknUpwWMg"
-Date: Mon, 30 Nov 2026 19:20:13 GMT
+Content-Length: 32
+ETag: W/"20-cI8B1wZuBEyTE5ClDvphKZx7wd0"
+Date: Mon, 07 Dec 2026 15:33:29 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"total":8,"read":7,"unread":1,"averageRating":4.3,"byGenre":{"fantasy":2,"fiction":3,"history":1,"science":2}}
+{"error":"Something went wrong"}
 ```
 
-### 14. `400` for a repeated query parameter
+### Server log for these requests
+
+The logger prints one line per request when the response finishes. There is no body and no `Authorization` header in it, so the passwords and tokens from the requests above do not appear:
 
 ```
-$ curl --include 'http://localhost:3001/api/books?genre=fiction&genre=history'
-
-HTTP/1.1 400 Bad Request
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-Content-Type: application/json; charset=utf-8
-Content-Length: 41
-ETag: W/"29-EAlKkb+2I0ji9RMfhNQfPK3kxHg"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"genre must be given only once"}
+POST /api/auth/register 201 221.7 ms
+POST /api/auth/register 201 201.7 ms
+POST /api/auth/register 409 196.4 ms
+POST /api/auth/register 400 193.4 ms
+POST /api/auth/register 400 0.3 ms
+POST /api/auth/login 200 198.9 ms
+POST /api/auth/login 401 199.6 ms
+POST /api/auth/login 401 203.2 ms
+POST /api/auth/login 200 207.4 ms
+POST /api/auth/login 200 202.5 ms
+POST /api/auth/login 200 201.0 ms
+GET /api/me 200 4.4 ms
+GET /api/me 401 0.5 ms
+GET /api/me 401 0.5 ms
+...
 ```
-
-### 15. Sorting by `rating`: ascending and descending
-
-With `order=asc` the two books with `rating: null` come first; with `order=desc` they come last.
-
-```
-$ curl --include 'http://localhost:3001/api/books?sort=rating&limit=3'
-
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-X-Total-Count: 8
-Content-Type: application/json; charset=utf-8
-Content-Length: 841
-ETag: W/"349-TYH+pvsXQMhw1rMtnOtYDSYt7SE"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-[{"title":"The Fellowship of the Ring","author":{"name":"J.R.R. Tolkien","id":"6b0dcba5c5d09d8b87363744"},"year":1954,"genre":"fantasy","read":false,"rating":null,"tags":["epic","adventure"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374c"},{"title":"Cosmos","author":{"name":"Carl Sagan","id":"6b0dcba5c5d09d8b87363748"},"year":1980,"genre":"science","read":false,"rating":null,"tags":["space","physics"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b87363751"},{"title":"Animal Farm","author":{"name":"George Orwell","id":"6b0dcba5c5d09d8b87363745"},"year":1945,"genre":"fiction","read":true,"rating":4,"tags":[],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374e"}]
-
-$ curl --include 'http://localhost:3001/api/books?sort=rating&order=desc&limit=10'
-
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-X-Total-Count: 8
-Content-Type: application/json; charset=utf-8
-Content-Length: 2229
-ETag: W/"8b5-768W+gEDiVdJA4KSI929mo19yZE"
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-[{"title":"To Kill a Mockingbird","author":{"name":"Harper Lee","id":"6b0dcba5c5d09d8b87363749"},"year":1960,"genre":"fiction","read":true,"rating":5,"tags":["classic"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b87363752"},{"title":"1984","author":{"name":"George Orwell","id":"6b0dcba5c5d09d8b87363745"},"year":1949,"genre":"fiction","read":true,"rating":5,"tags":["classic","dystopia"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374d"},{"title":"The Hobbit","author":{"name":"J.R.R. Tolkien","id":"6b0dcba5c5d09d8b87363744"},"year":1937,"genre":"fantasy","read":true,"rating":5,"tags":["classic","adventure"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374b"},{"title":"Sapiens","author":{"name":"Yuval Noah Harari","id":"6b0dcba5c5d09d8b87363747"},"year":2011,"genre":"history","read":true,"rating":4,"tags":[],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b87363750"},{"title":"A Brief History of Time","author":{"name":"Stephen Hawking","id":"6b0dcba5c5d09d8b87363746"},"year":1988,"genre":"science","read":true,"rating":4,"tags":["physics"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374f"},{"title":"Animal Farm","author":{"name":"George Orwell","id":"6b0dcba5c5d09d8b87363745"},"year":1945,"genre":"fiction","read":true,"rating":4,"tags":[],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374e"},{"title":"Cosmos","author":{"name":"Carl Sagan","id":"6b0dcba5c5d09d8b87363748"},"year":1980,"genre":"science","read":false,"rating":null,"tags":["space","physics"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b87363751"},{"title":"The Fellowship of the Ring","author":{"name":"J.R.R. Tolkien","id":"6b0dcba5c5d09d8b87363744"},"year":1954,"genre":"fantasy","read":false,"rating":null,"tags":["epic","adventure"],"createdAt":"2026-11-30T19:16:53.348Z","updatedAt":"2026-11-30T19:16:53.348Z","id":"6b0dcba5c5d09d8b8736374c"}]
-```
-
-### 16. `204` for deleting an author who has no books
-
-```
-$ curl --include -X DELETE http://localhost:3001/api/authors/6b0dcba5c5d09d8b8736374a
-
-HTTP/1.1 204 No Content
-X-Powered-By: Express
-Access-Control-Allow-Origin: http://localhost:5173
-Vary: Origin
-Access-Control-Expose-Headers: X-Total-Count,Location
-Date: Mon, 30 Nov 2026 19:16:55 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-```
-
 
 ## mongosh Evidence
 
-I ran these commands inside the container with `docker compose exec mongo mongosh readinglist`, right after `npm run seed`.
+Run inside the container with `docker compose exec mongo mongosh readinglist`.
 
-### `db.books.findOne()`
+### `db.users.findOne({ email: "alice@example.com" })`
 
 ```
-readinglist> db.books.findOne()
 {
-  _id: ObjectId('6b0dcba5c5d09d8b8736374b'),
-  title: 'The Hobbit',
-  author: ObjectId('6b0dcba5c5d09d8b87363744'),
-  year: 1937,
-  genre: 'fantasy',
+  _id: ObjectId('6b16d1b32a258dfa164d716f'),
+  email: 'alice@example.com',
+  passwordHash: '$2b$12$sRj3E/xstzPaYG.1i7QvduzljPcCy6moAAUvyu518Ki1DWe/JGSc.',
+  role: 'user',
+  __v: 0,
+  createdAt: ISODate('2026-12-07T15:33:07.220Z'),
+  updatedAt: ISODate('2026-12-07T15:33:07.220Z')
+}
+```
+
+The user stores the email in lower case, the `passwordHash` and the `role`. The hash starts with `$2b$12$`: `2b` is the bcrypt version, `12` is the cost factor and the next 22 characters are the random salt, so the salt is kept inside the hash and does not need its own field. There is **no** `password` field and the plain password is not stored anywhere. `passwordHash` is still in the database, but the API never returns it: it has `select: false` in the schema, only the login route asks for it with `.select("+passwordHash")`, and the shared `toJSON` transform deletes it as a second protection.
+
+### `db.books.findOne({ title: "1984" })`
+
+```
+{
+  _id: ObjectId('6b16d1b32a258dfa164d717b'),
+  owner: ObjectId('6b16d1b32a258dfa164d716f'),
+  title: '1984',
+  author: ObjectId('6b16d1b32a258dfa164d7173'),
+  year: 1949,
+  genre: 'fiction',
   read: true,
   rating: 5,
-  tags: [
-    'classic',
-    'adventure'
-  ],
+  tags: [ 'classic', 'dystopia' ],
   __v: 0,
-  createdAt: ISODate('2026-11-30T19:16:53.348Z'),
-  updatedAt: ISODate('2026-11-30T19:16:53.348Z')
+  createdAt: ISODate('2026-12-07T15:33:07.227Z'),
+  updatedAt: ISODate('2026-12-07T15:33:07.227Z')
 }
 ```
 
-The book document stores the author only as an `ObjectId` in the `author` field (the `_id` of a document in the `authors` collection), not the name. The name only appears in the API response because the routes call `populate("author", "name")`. The tags are stored directly inside the book as an array of strings (embedded). The document also has `_id`, `__v`, `createdAt` and `updatedAt`; the `toJSON` transform turns `_id` into `id` and removes `__v` before the API sends it.
+Both `owner` and `author` are stored as `ObjectId` references, not as embedded documents and not as names. `owner` is the `_id` of Alice in the `users` collection (the same id as in the user above), and `author` is the `_id` of George Orwell in the `authors` collection. The API fills in the author's name with `populate("author", "name")`; the owner is returned only as an id.
 
-### `db.authors.findOne()`
-
-```
-readinglist> db.authors.findOne()
-{
-  _id: ObjectId('6b0dcba5c5d09d8b87363744'),
-  name: 'J.R.R. Tolkien',
-  born: 1892,
-  __v: 0,
-  createdAt: ISODate('2026-11-30T19:16:53.345Z'),
-  updatedAt: ISODate('2026-11-30T19:16:53.345Z')
-}
-```
-
-The author is a separate document in its own collection. Its `_id` is the same value that the book above has in its `author` field, which is how the two collections are related.
-
-### `db.books.getIndexes()`
+The indexes of `books` after the seed (`db.books.getIndexes()`):
 
 ```
-readinglist> db.books.getIndexes()
 [
   {
-    v: 2,
-    key: {
-      _id: 1
-    },
-    name: '_id_'
+    name: '_id_',
+    unique: false
   },
   {
-    v: 2,
-    key: {
-      title: 1,
-      author: 1
-    },
-    name: 'title_1_author_1',
-    unique: true,
-    collation: {
-      locale: 'en',
-      caseLevel: false,
-      caseFirst: 'off',
-      strength: 2,
-      numericOrdering: false,
-      alternate: 'non-ignorable',
-      maxVariable: 'punct',
-      normalization: false,
-      backwards: false,
-      version: '57.1'
-    }
-  }
-]
-```
-
-Besides the default `_id_` index there is my unique index `title_1_author_1` on `{ title: 1, author: 1 }` with `unique: true`. It has a collation with `locale: 'en'` and `strength: 2`, which compares strings without looking at upper or lower case, so `The Hobbit` and `the HOBBIT` by the same author count as the same key. For the authors, `db.authors.getIndexes()` shows the unique index `name_1`:
-
-```
-readinglist> db.authors.getIndexes()
-[
-  {
-    v: 2,
-    key: {
-      _id: 1
-    },
-    name: '_id_'
-  },
-  {
-    v: 2,
-    key: {
-      name: 1
-    },
-    name: 'name_1',
+    name: 'owner_1_title_1_author_1',
     unique: true
   }
 ]
 ```
+
+The old `title_1_author_1` index from Assignment 10 is gone and the unique index now starts with `owner`.
+
+## Preflight Evidence
+
+When the client calls the API from `http://localhost:5173` with an `Authorization` header (for example `POST /api/books` with JSON), the call is cross-origin and has a header that is not "simple", so the browser first sends an `OPTIONS` preflight. In the Network tab of the browser's developer tools the `OPTIONS` request to `/api/books` appears right before the `POST`. It has no `Authorization` header and no body, only `Origin: http://localhost:5173`, `Access-Control-Request-Method: POST` and `Access-Control-Request-Headers: authorization,content-type`. The response is `204 No Content` with the headers that allow the real request. The same preflight with `curl`:
+
+```
+$ curl --include -X OPTIONS http://localhost:3001/api/books -H "Origin: http://localhost:5173" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type"
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin, Access-Control-Request-Headers
+Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE
+Access-Control-Allow-Headers: authorization,content-type
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Length: 0
+Date: Mon, 07 Dec 2026 15:33:15 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
+
+- `Access-Control-Allow-Origin: http://localhost:5173`: the client's origin is allowed (`CLIENT_ORIGIN`).
+- `Access-Control-Allow-Methods`: `POST` is in the list.
+- `Access-Control-Allow-Headers: authorization,content-type`: the `cors` package repeats the requested headers, so `Authorization` is allowed.
+
+The preflight succeeds without a token because `cors` is registered before `requireAuth`. The server log shows it as `OPTIONS /api/books 204 0.1 ms`. Reasoning question 1 shows what happens with the opposite order.
 
 ## Reasoning Questions
 
